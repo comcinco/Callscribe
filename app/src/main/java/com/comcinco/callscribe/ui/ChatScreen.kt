@@ -119,12 +119,23 @@ import com.comcinco.callscribe.data.Piece
 import com.comcinco.callscribe.data.Progress
 import com.comcinco.callscribe.data.Settings
 import com.comcinco.callscribe.data.Status
-import com.comcinco.callscribe.data.corrected
 import com.comcinco.callscribe.data.toggled
 import com.comcinco.callscribe.data.withMessage
 import com.comcinco.callscribe.data.withSplit
 import java.io.File
 import kotlin.math.abs
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.comcinco.callscribe.data.Span
+import com.comcinco.callscribe.data.span
+import com.comcinco.callscribe.data.withEdit
+import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -148,8 +159,10 @@ fun ChatScreen(
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var retrying by remember { mutableStateOf(false) }
+    var bubbleMenu by remember { mutableStateOf<BubbleMenu?>(null) }
     val done = call.status == Status.DONE
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(LocalChatColors.current.wall).imePadding()) {
         TopAppBar(
             title = {
@@ -191,7 +204,7 @@ fun ChatScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
         when (call.status) {
-            Status.DONE -> Conversation(call, audio, settings, onUpdate, onSettings, onCopy)
+            Status.DONE -> Conversation(call, audio, settings, onUpdate, onSettings, onCopy, bubbleMenu != null) { bubbleMenu = it }
             Status.PENDING -> if (!modelsReady) Notice(
                 tr(R.string.no_models), tr(R.string.no_models_text),
             ) { Button(onModels) { Text(tr(R.string.see_models)) } } else Notice(stageLabel(progress), tr(R.string.background)) {
@@ -204,6 +217,8 @@ fun ChatScreen(
                 Button({ retrying = true }) { Text(tr(R.string.retry)) }
             }
         }
+    }
+    bubbleMenu?.let { BubbleMenuOverlay(it) { bubbleMenu = null } }
     }
     if (describing) DescriptionDialog(call.summary.orEmpty(), { describing = false }) { t ->
         onUpdate { it.copy(summary = t, summaryEdited = true, summaryTries = 0) }
@@ -229,6 +244,7 @@ private fun Notice(title: String, text: String, extra: @Composable () -> Unit) =
 private fun Conversation(
     call: Call, audio: File, settings: Settings, onUpdate: ((Call) -> Call) -> Unit,
     onSettings: ((Settings) -> Settings) -> Unit, onCopy: (String) -> Unit,
+    menuOpen: Boolean, onMenu: (BubbleMenu) -> Unit,
 ) {
     val context = LocalContext.current
     val player = remember(call.id) { CallPlayer(context.applicationContext, audio, call.durationMs) }
@@ -253,6 +269,9 @@ private fun Conversation(
     // Mensaje que se está corrigiendo. Mientras tanto el chat no se mueve, aunque suene el audio.
     var editing by remember { mutableIntStateOf(-1) }
     var draft by remember { mutableStateOf(TextFieldValue()) }
+    // Cuándo empieza y acaba, si se está ajustando, y si se ven los mandos para hacerlo.
+    var span by remember { mutableStateOf(Span(0.0, 0.0)) }
+    var timing by remember { mutableStateOf(false) }
     // Mensaje nuevo que se está escribiendo: va delante de la burbuja [index] y empieza en [at] segundos.
     var adding by remember { mutableStateOf<NewMessage?>(null) }
     var removing by remember { mutableIntStateOf(-1) }
@@ -265,7 +284,18 @@ private fun Conversation(
         splitting = i
         pieces = listOf(Piece(0, bubbles[i].speaker))
     }
-    fun edit(i: Int) {
+    val focus = LocalFocusManager.current
+    fun adjustTime() {
+        timing = true
+        focus.clearFocus() // sin teclado caben los mandos
+        // Que «aquí» no quede en la otra punta de la llamada.
+        if (now < span.start - 5 || now > span.end + 5) player.seek((span.start * 1000).toLong())
+    }
+    fun edit(i: Int, time: Boolean = false) {
+        player.pause()
+        span = bubbles[i].span
+        timing = false
+        if (time) adjustTime()
         adding = null
         splitting = -1
         editing = i
@@ -288,8 +318,8 @@ private fun Conversation(
         list.animateScrollToItem(target, -24)
     }
 
-    LaunchedEffect(list, follow, writing) {
-        if (follow && !writing) snapshotFlow { active to word }.collectLatest { (b, w) ->
+    LaunchedEffect(list, follow, writing, menuOpen) {
+        if (follow && !writing && !menuOpen) snapshotFlow { active to word }.collectLatest { (b, w) ->
             if (b >= 0) list.follow(b, w.toFloat() / bubbles[b].words.size)
         }
     }
@@ -328,10 +358,18 @@ private fun Conversation(
                             firstOfTurn = i == 0 || call.bubbles[i - 1].speaker != b.speaker,
                             activeWord = if (i == active) word else -1,
                             draft = draft.takeIf { i == editing }, onDraft = { draft = it },
+                            times = {
+                                TimeEditor(
+                                    span, call.durationMs / 1000.0, now, timing, if (b.speaker == call.me) LocalChatColors.current.onMine else LocalChatColors.current.onTheirs,
+                                    ::adjustTime, { span = it },
+                                ) { player.playSpan((span.start * 1000).toLong(), (span.end * 1000).toLong()) }
+                            },
+                            keyboard = !timing, onTime = { edit(i, true) }, onMenu = onMenu,
                             onEdit = { edit(i) }, onSplit = { split(i) }.takeIf { b.words.size > 1 }, onAdd = { add(b.end.coerceAtLeast(b.start), 1 - b.speaker) }, onRemove = { removing = i },
                             onEdited = { save ->
                                 val text = draft.text
-                                if (save) onUpdate { c -> c.copy(bubbles = c.bubbles.mapIndexed { k, x -> if (k == i) x.corrected(text) else x }) }
+                                val to = span
+                                if (save) onUpdate { it.withEdit(i, text, to) }
                                 editing = -1
                             },
                             onSeek = { s -> seek((s * 1000).toLong()); player.play() },
@@ -456,12 +494,34 @@ private fun SidesQuestion(onUpdate: ((Call) -> Call) -> Unit) = Hint(tr(R.string
 private fun BubbleItem(
     b: Bubble, mine: Boolean, firstOfTurn: Boolean, activeWord: Int,
     draft: TextFieldValue?, onDraft: (TextFieldValue) -> Unit, onEdit: () -> Unit, onEdited: (Boolean) -> Unit,
+    times: @Composable () -> Unit, keyboard: Boolean, onTime: () -> Unit, onMenu: (BubbleMenu) -> Unit,
     onSplit: (() -> Unit)?, onAdd: () -> Unit, onRemove: () -> Unit,
     onSeek: (Double) -> Unit, onMove: () -> Unit, onCopy: () -> Unit,
 ) {
     val colors = LocalChatColors.current
     val fg = if (mine) colors.onMine else colors.onTheirs
-    var menu by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val openMenu by rememberUpdatedState {
+        place?.takeIf { it.isAttached }?.let {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onMenu(
+                BubbleMenu(
+                    it.boundsInRoot(), mine, firstOfTurn,
+                    above = listOfNotNull(
+                        BubbleAction(R.drawable.ic_edit, tr(R.string.act_edit), tr(R.string.msg_edit), run = onEdit),
+                        onSplit?.let { f -> BubbleAction(R.drawable.ic_split, tr(R.string.act_split), tr(R.string.msg_split), run = f) },
+                        BubbleAction(R.drawable.ic_copy, tr(R.string.act_copy), tr(R.string.msg_copy), run = onCopy),
+                    ),
+                    side = BubbleAction(R.drawable.ic_swap, tr(R.string.act_move), tr(R.string.msg_move), run = onMove),
+                    below = listOf(
+                        BubbleAction(R.drawable.ic_add_message, tr(R.string.act_add), tr(R.string.msg_add), run = onAdd),
+                        BubbleAction(R.drawable.ic_delete, tr(R.string.delete), tr(R.string.msg_delete), danger = true, run = onRemove),
+                    ),
+                )
+            )
+        }
+    }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val starts = remember(b) { b.words.runningFold(0) { at, w -> at + w.text.length + 1 } }
     val text = buildAnnotatedString {
@@ -482,8 +542,9 @@ private fun BubbleItem(
         contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Column(
-            Modifier.padding(start = if (mine) 56.dp else 0.dp, end = if (mine) 0.dp else 56.dp)
+            (if (draft != null) 16.dp else 56.dp).let { Modifier.padding(start = if (mine) it else 0.dp, end = if (mine) 0.dp else it) }
                 .widthIn(max = 480.dp)
+                .onPlaced { place = it }
                 .clip(RoundedCornerShape(if (mine) big else tail, if (mine) tail else big, big, big))
                 .background(if (mine) colors.mine else colors.theirs)
                 .then(if (draft != null) Modifier else Modifier.semantics(mergeDescendants = true) {
@@ -491,24 +552,26 @@ private fun BubbleItem(
                     onClick(tr(R.string.listen_here)) { onSeek(b.start); true }
                     customActions = listOfNotNull(
                         CustomAccessibilityAction(tr(R.string.msg_edit)) { onEdit(); true },
+                        CustomAccessibilityAction(tr(R.string.time_adjust)) { onTime(); true },
                         onSplit?.let { CustomAccessibilityAction(tr(R.string.msg_split)) { it(); true } },
                         CustomAccessibilityAction(tr(R.string.msg_add)) { onAdd(); true },
                         CustomAccessibilityAction(tr(R.string.msg_delete)) { onRemove(); true },
                         CustomAccessibilityAction(tr(R.string.msg_move)) { onMove(); true },
                         CustomAccessibilityAction(tr(R.string.msg_copy)) { onCopy(); true },
                     )
-                })
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+                }.pointerInput(Unit) { detectTapGestures(onLongPress = { openMenu() }) })
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (draft != null) 6.dp else 2.dp),
         ) {
             if (draft != null) {
-                Editor(draft, fg, onDraft, onEdited)
+                times()
+                Editor(draft, fg, onDraft, onEdited, keyboard = keyboard)
                 return@Column
             }
             Text(
                 text,
                 Modifier.drawBehind { layout?.let { l -> b.words.forEachIndexed { k, w -> if (w.doubtful) dots(l, starts[k], w.text.length, fg) } } }.pointerInput(b) {
                     detectTapGestures(
-                        onLongPress = { menu = true },
+                        onLongPress = { openMenu() },
                         onTap = { at ->
                             val c = layout?.getOffsetForPosition(at) ?: 0
                             val k = starts.indexOfLast { it <= c }.coerceIn(0, b.words.size - 1)
@@ -519,19 +582,91 @@ private fun BubbleItem(
                 color = fg, fontSize = 16.sp, lineHeight = 22.sp, onTextLayout = { layout = it },
             )
             Text(
-                clock((b.start * 1000).toLong()), Modifier.align(Alignment.End),
+                clock((b.start * 1000).toLong()),
+                // Tocar la hora es la forma corta de ajustarla.
+                Modifier.align(Alignment.End).clip(RoundedCornerShape(8.dp))
+                    .combinedClickable(onClickLabel = tr(R.string.time_adjust), onLongClick = { openMenu() }, onClick = onTime)
+                    .padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                 color = fg.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall,
             )
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(tr(R.string.msg_edit)) }, { menu = false; onEdit() })
-                onSplit?.let { DropdownMenuItem({ Text(tr(R.string.msg_split)) }, { menu = false; it() }) }
-                DropdownMenuItem({ Text(tr(R.string.msg_add)) }, { menu = false; onAdd() })
-                DropdownMenuItem({ Text(tr(R.string.msg_move)) }, { menu = false; onMove() })
-                DropdownMenuItem({ Text(tr(R.string.msg_copy)) }, { menu = false; onCopy() })
-                DropdownMenuItem({ Text(tr(R.string.msg_delete)) }, { menu = false; onRemove() })
-            }
         }
     }
+}
+
+/** El tramo de audio del mensaje que se corrige. Plegado solo lo dice; desplegado, lo ajusta por décimas o con el reproductor. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimeEditor(
+    span: Span, duration: Double, now: Double, open: Boolean, fg: Color,
+    onOpen: () -> Unit, onSpan: (Span) -> Unit, onListen: () -> Unit,
+) = Column(Modifier.padding(bottom = 8.dp)) {
+    if (!open) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).clickable(onClickLabel = tr(R.string.time_adjust), role = Role.Button, onClick = onOpen)
+                .border(1.dp, fg.copy(alpha = 0.4f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 8.dp),
+            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_time), null, Modifier.size(16.dp), tint = fg)
+            Text("${clockTenths(span.start)} – ${clockTenths(span.end)}", color = fg, style = MaterialTheme.typography.labelLarge)
+        }
+        return@Column
+    }
+    fun tenth(t: Double, d: Int) = (Math.round(t * 10) + d) / 10.0
+    // Paso a paso, un borde se para al llegar al otro; «aquí», en cambio, puede llevarse el mensaje entero.
+    TimeRow(tr(R.string.time_start), span.start, fg) { onSpan(span.startingAt(minOf(tenth(span.start, it), span.end - Span.MIN), duration)) }
+    TimeRow(tr(R.string.time_end), span.end, fg) { onSpan(span.endingAt(maxOf(tenth(span.end, it), span.start + Span.MIN), duration)) }
+    Text(
+        tr(R.string.time_here_help, clockTenths(now)), Modifier.padding(top = 4.dp, bottom = 6.dp),
+        color = fg.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((label, run) in listOf<Pair<Int, () -> Unit>>(
+            R.string.time_start_here to { onSpan(span.startingAt(now, duration)) },
+            R.string.time_end_here to { onSpan(span.endingAt(now, duration)) },
+            R.string.time_listen to onListen,
+        )) Text(
+            tr(label),
+            Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = run)
+                .border(1.dp, fg.copy(alpha = 0.4f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 9.dp),
+            color = fg, style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
+private fun TimeRow(label: String, value: Double, fg: Color, onStep: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), color = fg, style = MaterialTheme.typography.bodyLarge)
+    Step("−", tr(R.string.time_less, label), fg) { onStep(-1) }
+    Text(
+        clockTenths(value), Modifier.widthIn(min = 72.dp), color = fg, textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+    )
+    Step("+", tr(R.string.time_more, label), fg) { onStep(1) }
+}
+
+/** Una décima por toque; si se deja pulsado, sigue. */
+@Composable
+private fun Step(sign: String, description: String, fg: Color, onStep: () -> Unit) {
+    val step by rememberUpdatedState(onStep)
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    var repeated by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        repeated = false
+        delay(450)
+        repeated = true
+        while (true) {
+            step()
+            delay(70)
+        }
+    }
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(50))
+            .clickable(touches, LocalIndication.current, role = Role.Button) { if (!repeated) step(); repeated = false }
+            .semantics { contentDescription = description },
+        Alignment.Center,
+    ) { Text(sign, color = fg, fontSize = 24.sp) }
 }
 
 /** El mensaje mientras se divide: cada trozo ya en el lado y con el color de quien lo dice. */
@@ -610,10 +745,10 @@ private fun DrawScope.dots(l: TextLayoutResult, start: Int, length: Int, color: 
 @Composable
 private fun Editor(
     draft: TextFieldValue, fg: Color, onDraft: (TextFieldValue) -> Unit, onEdited: (Boolean) -> Unit,
-    hint: String = "", modifier: Modifier = Modifier,
+    hint: String = "", modifier: Modifier = Modifier, keyboard: Boolean = true,
 ) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (keyboard) focus.requestFocus() }
     Column(modifier) {
         BasicTextField(
             draft, onDraft, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr(R.string.msg_text) },

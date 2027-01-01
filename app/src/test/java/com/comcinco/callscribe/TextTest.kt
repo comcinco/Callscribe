@@ -9,9 +9,13 @@ import com.comcinco.callscribe.data.Piece
 import com.comcinco.callscribe.data.RecordedAt
 import com.comcinco.callscribe.data.UNHEARD
 import com.comcinco.callscribe.data.Word
+import com.comcinco.callscribe.data.Span
 import com.comcinco.callscribe.data.corrected
 import com.comcinco.callscribe.data.parseWords
+import com.comcinco.callscribe.data.span
+import com.comcinco.callscribe.data.timed
 import com.comcinco.callscribe.data.toggled
+import com.comcinco.callscribe.data.withEdit
 import com.comcinco.callscribe.data.withMessage
 import com.comcinco.callscribe.data.withSplit
 import com.comcinco.callscribe.engine.Segmenter
@@ -105,6 +109,45 @@ class TextTest {
         assertEquals(listOf(Piece(0, 0), Piece(1, 1)), p.toggled(2))
         assertEquals(p, p.toggled(0))
         assertEquals(c, c.withSplit(1, listOf(Piece(0, 0))))
+    }
+
+    @Test fun ajustarTiempos() {
+        assertSame(b, b.timed(b.span))
+        // Solo los bordes: las palabras de en medio no se mueven.
+        val e = b.timed(Span(0.5, 6.0))
+        assertEquals(listOf(0.5, 1.4, 1.8, 2.5, 5.0), e.words.map { it.start })
+        assertEquals(6.0, e.end, 1e-9)
+        assertTrue(e.edited && e.words[1].doubtful)
+        // Entero: todas lo mismo. Más corto: en proporción y en orden.
+        assertEquals(listOf(3.0, 3.4, 3.8, 4.5, 7.0), b.timed(Span(3.0, 7.5)).words.map { Math.round(it.start * 1e6) / 1e6 })
+        val c = b.timed(Span(2.0, 4.25))
+        assertEquals(2.0, c.start, 1e-9)
+        assertEquals(4.25, c.end, 1e-9)
+        assertEquals(2.2, c.words[1].start, 1e-9)
+        assertTrue(c.words.all { it.start <= it.end } && c.words.zipWithNext().all { (x, y) -> x.start <= y.start })
+    }
+
+    @Test fun limitesDelTiempo() {
+        val s = Span(1.0, 3.0)
+        assertEquals(Span(0.0, 3.0), s.startingAt(-1.0, 10.0))
+        assertEquals(Span(5.0, 7.0), s.startingAt(5.0, 10.0)) // pasado el final, se mueve entero
+        assertEquals(Span(9.0, 10.0), s.startingAt(9.0, 10.0))
+        assertEquals(Span(1.0, 10.0), s.endingAt(12.0, 10.0))
+        assertEquals(Span(0.0, 0.5), s.endingAt(0.5, 10.0))
+        for (t in listOf(-1.0, 0.0, 2.95, 3.0, 9.99, 20.0)) for (x in listOf(s.startingAt(t, 10.0), s.endingAt(t, 10.0)))
+            assertTrue("$t $x", x.start >= 0 && x.end <= 10 && x.end - x.start >= Span.MIN - 1e-6)
+    }
+
+    @Test fun editarTextoYTiempo() {
+        val c = Call("x", "T", 1, "a", "es", durationMs = 10_000, bubbles = listOf(b, Bubble(1, listOf(Word("Chao.", 8.0, 8.5)))))
+        assertEquals(c, c.withEdit(0, b.text, b.span))
+        val m = c.withEdit(1, "Hola", Span(0.2, 0.7)).bubbles // ahora empieza antes: pasa delante
+        assertEquals(listOf("Hola", b.text), m.map { it.text })
+        assertEquals(0.2, m[0].start, 1e-9)
+        assertEquals(b, m[1])
+        // Al quitar la primera palabra sin tocar los tiempos, el mensaje empieza en la segunda.
+        assertEquals(1.4, c.withEdit(0, "buenas tardes.", b.span).bubbles[0].start, 1e-9)
+        assertEquals(6.0, c.withEdit(0, "buenas tardes.", b.span.copy(end = 6.0)).bubbles[0].end, 1e-9)
     }
 
     @Test fun resumen() {

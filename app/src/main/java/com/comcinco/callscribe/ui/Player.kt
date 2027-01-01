@@ -33,6 +33,9 @@ class CallPlayer(context: Context, file: File, private val durationMs: Long) {
     var failed by mutableStateOf(false)
         private set
 
+    /** Donde se para solo al escuchar un mensaje suelto. */
+    private var stopMs = Long.MAX_VALUE
+
     private val exo = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
             // Algunas grabaciones (AMR, AAC suelto, MP3) no traen índice y sin esto no se podría saltar.
@@ -62,9 +65,14 @@ class CallPlayer(context: Context, file: File, private val durationMs: Long) {
     /** Se llama en cada fotograma mientras suena. */
     fun tick() {
         positionMs = exo.currentPosition.coerceIn(0, durationMs)
+        if (positionMs >= stopMs) {
+            stopMs = Long.MAX_VALUE
+            exo.pause()
+        }
     }
 
     fun toggle() {
+        stopMs = Long.MAX_VALUE
         if (exo.isPlaying) {
             exo.pause()
             return
@@ -75,7 +83,17 @@ class CallPlayer(context: Context, file: File, private val durationMs: Long) {
 
     fun play() = exo.play()
 
+    fun pause() = exo.pause()
+
+    /** Solo ese tramo, para comprobar de oído los tiempos de un mensaje. */
+    fun playSpan(from: Long, to: Long) {
+        seek(from)
+        stopMs = to
+        exo.play()
+    }
+
     fun seek(ms: Long) {
+        stopMs = Long.MAX_VALUE
         val to = ms.coerceIn(0, durationMs)
         exo.seekTo(to)
         positionMs = to

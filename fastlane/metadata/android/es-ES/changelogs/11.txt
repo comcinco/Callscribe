@@ -1,0 +1,1 @@
+Novedad: ajusta a mano cuándo empieza y cuándo acaba cada mensaje. Toca su hora, o edítalo. Y al mantener pulsado un mensaje, las opciones aparecen a su alrededor.

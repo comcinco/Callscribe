@@ -45,6 +45,12 @@ fun clock(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+/** Con décimas, para ajustar: 1:04,3 */
+fun clockTenths(seconds: Double): String {
+    val t = Math.round(seconds * 10)
+    return clock(t * 100) + java.text.DecimalFormatSymbols.getInstance().decimalSeparator + t % 10
+}
+
 @Composable
 fun ActionIcon(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     IconButton(onClick, modifier) { Icon(painterResource(icon), label) }

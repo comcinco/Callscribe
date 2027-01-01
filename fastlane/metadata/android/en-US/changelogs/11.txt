@@ -1,0 +1,1 @@
+New: adjust by hand when each message starts and ends. Tap its time, or edit it. And when you press and hold a message, the options appear around it.
