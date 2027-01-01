@@ -1,0 +1,14 @@
+Callscribe trasforma la registrazione di una chiamata in una chat che puoi leggere, ascoltare e correggere. Separa le due voci, scrive quello che dice ciascuna e lo mostra in fumetti che seguono l'audio.
+
+Tutto avviene sul telefono. Registrazioni, testi e riassunti non vengono mai inviati. Internet serve solo per scaricare i modelli vocali e vedere se ci sono nuove versioni.
+
+Callscribe non registra le chiamate. Lavora con registrazioni che hai già.
+
+* Spagnolo, inglese, italiano e portoghese
+* Parole dubbie sottolineate
+* Correzione dei testi ed esportazione in PDF
+* Riassunto facoltativo, scritto da un modello locale (2,6 GB)
+* Backup in un file
+* Senza pubblicità, tracciamento o account
+
+Solo per telefoni ARM a 64 bit con Android 8 o successivo. Le trascrizioni contengono errori: verifica con l'audio ciò che è importante.

@@ -1,0 +1,1 @@
+Primeira versão com o código publicado. Novidade: guarde todas as chamadas numa cópia de segurança e recupere-as noutra instalação.

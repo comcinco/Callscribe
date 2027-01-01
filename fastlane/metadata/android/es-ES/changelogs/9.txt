@@ -1,0 +1,1 @@
+Primera versión con el código publicado. Novedad: guarda todas tus llamadas en una copia de seguridad y recupéralas en otra instalación.

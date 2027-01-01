@@ -1,0 +1,36 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Downloads the speech models from GitHub and, optionally, a summary model
+      from Docker Hub.
+Categories:
+  - Phone & SMS
+  - Speech Recognizer
+License: GPL-3.0-only
+AuthorName: Juan Jiménez Martínez
+SourceCode: https://github.com/comcinco/Callscribe
+IssueTracker: https://github.com/comcinco/Callscribe/issues
+
+AutoName: Callscribe
+
+RepoType: git
+Repo: https://github.com/comcinco/Callscribe.git
+
+Builds:
+  - versionName: 1.2.0
+    versionCode: 9
+    commit: v1.2.0
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y cmake ninja-build python3 rustup
+    gradle:
+      - yes
+    build:
+      - rustup default 1.100.1
+      - NDK=$$NDK$$ ANDROID_HOME=$$SDK$$ ../scripts/setup.sh arm64-v8a
+    ndk: r28c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[\d.]+$
+CurrentVersion: 1.2.0
+CurrentVersionCode: 9

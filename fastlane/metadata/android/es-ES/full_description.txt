@@ -1,0 +1,22 @@
+Callscribe convierte la grabación de una llamada en un chat que puedes leer, escuchar y corregir. Elige una grabación, o compártela desde tu grabadora, y la app separa las dos voces, escribe lo que dice cada una y lo muestra en burbujas que siguen al audio.
+
+Todo se hace en el móvil. Las grabaciones, los textos y los resúmenes no se envían a ningún sitio. Internet solo se usa para descargar los modelos de voz y ver si hay versiones nuevas.
+
+Callscribe no graba llamadas. Trabaja con grabaciones que ya tengas.
+
+<b>Qué hace</b>
+* Distingue las dos voces sola, también en grabaciones mono
+* Entiende español, inglés, italiano y portugués
+* El reproductor desplaza la conversación a la vez que el audio
+* Subraya las palabras dudosas y marca lo que no se entiende
+* Permite corregir textos, añadir mensajes y renombrar llamadas
+* Resumen corto de cada llamada, opcional, hecho por un modelo local (descarga de 2,6 GB)
+* Exporta a PDF con los colores de tu tema
+* Copia de seguridad en un archivo
+* Sin anuncios, sin rastreo y sin cuenta
+
+<b>Antes de instalarla</b>
+* Los modelos se descargan la primera vez. Tú decides cuándo.
+* Solo para móviles ARM de 64 bits (arm64-v8a) con Android 8 o posterior.
+* Las transcripciones tienen errores. Comprueba con el audio lo que sea importante.
+* Las leyes sobre grabar llamadas cambian según el país.

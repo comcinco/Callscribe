@@ -1,0 +1,104 @@
+[
+ {
+  "spk": "A",
+  "start": 0.5826840560551669,
+  "end": 3.2408715560551666,
+  "text": "Hola, buenas tardes. ¿Hablo con la clínica dental?"
+ },
+ {
+  "spk": "B",
+  "start": 3.708672958667025,
+  "end": 6.260360458667025,
+  "text": "Sí, buenas tardes, dígame. ¿En qué puedo ayudarle?"
+ },
+ {
+  "spk": "A",
+  "start": 6.204064206934786,
+  "end": 10.468564206934786,
+  "text": "Quería cambiar la cita que tengo el jueves, porque me ha surgido un viaje de trabajo."
+ },
+ {
+  "spk": "B",
+  "start": 10.935186347573994,
+  "end": 13.313311347573993,
+  "text": "Claro, sin problema. ¿Me dice su nombre, por favor?"
+ },
+ {
+  "spk": "A",
+  "start": 13.366001791380809,
+  "end": 14.53506429138081,
+  "text": "Sí, soy Andrés Molina."
+ },
+ {
+  "spk": "B",
+  "start": 14.660226483212984,
+  "end": 18.676601483212984,
+  "text": "Un momento, que lo busco. Vale, lo tengo aquí. Tenía el jueves a las diez de la mañana."
+ },
+ {
+  "spk": "A",
+  "start": 19.064608169196273,
+  "end": 19.65660816919627,
+  "text": "Eso es."
+ },
+ {
+  "spk": "B",
+  "start": 19.772587607836225,
+  "end": 24.022275107836226,
+  "text": "Pues le puedo ofrecer el lunes por la tarde, a las cinco y media, o el martes a primera hora."
+ },
+ {
+  "spk": "A",
+  "start": 24.229511004823713,
+  "end": 25.511011004823715,
+  "text": "El lunes me viene mejor."
+ },
+ {
+  "spk": "B",
+  "start": 25.37892442843171,
+  "end": 25.97192442843171,
+  "text": "Perfecto."
+ },
+ {
+  "spk": "A",
+  "start": 26.311707949070332,
+  "end": 29.665895449070334,
+  "text": "¿Tengo que llevar algo? La última vez me hicieron una radiografía."
+ },
+ {
+  "spk": "B",
+  "start": 29.865688602662864,
+  "end": 35.25937610266286,
+  "text": "No hace falta, la tenemos guardada en su ficha. Solo le pido que venga diez minutos antes para firmar un papel."
+ },
+ {
+  "spk": "A",
+  "start": 35.32370171838727,
+  "end": 37.35470171838727,
+  "text": "Vale, muy bien. ¿Y cuánto cuesta la limpieza?"
+ },
+ {
+  "spk": "B",
+  "start": 37.71718037561573,
+  "end": 41.53149287561573,
+  "text": "La limpieza son cincuenta euros, pero la primera revisión del año es gratis."
+ },
+ {
+  "spk": "A",
+  "start": 41.5785695146553,
+  "end": 42.7763195146553,
+  "text": "Genial, muchas gracias."
+ },
+ {
+  "spk": "B",
+  "start": 42.921093142817725,
+  "end": 44.16996814281772,
+  "text": "A usted. Hasta el lunes."
+ },
+ {
+  "spk": "A",
+  "start": 44.10709524602838,
+  "end": 45.20109524602838,
+  "text": "Hasta luego, adiós."
+ }
+]

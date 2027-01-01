@@ -1,0 +1,22 @@
+Callscribe turns the recording of a phone call into a chat you can read, listen to and correct. Pick a recording, or share one from your recorder, and it separates the two voices, writes down what each one says and shows it as message bubbles that follow the audio.
+
+Everything is processed on the phone. Recordings, texts and summaries are never sent anywhere. The Internet is only used to download the speech models and to check whether there are newer versions.
+
+Callscribe does not record calls. It works with recordings you already have.
+
+<b>Features</b>
+* Two voices told apart automatically, also in mono recordings
+* Spanish, English, Italian and Portuguese speech
+* Player that scrolls the conversation along with the audio
+* Doubtful words are underlined, and speech that could not be understood is marked
+* Correct texts, add messages and rename calls
+* Optional short summary of each call, written by a local model (2.6 GB download)
+* Export as PDF in the colors of your theme
+* Backup to a file
+* No ads, no tracking, no account
+
+<b>Before you install</b>
+* The models are downloaded the first time. You choose when.
+* Only for 64-bit ARM phones (arm64-v8a) with Android 8 or later.
+* Transcriptions contain mistakes. Check anything important against the audio.
+* Recording calls is subject to different laws in each country.

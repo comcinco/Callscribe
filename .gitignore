@@ -1,0 +1,9 @@
+build/
+.gradle/
+local.properties
+app/build/
+app/.cxx/
+app/src/main/jniLibs/
+app/src/main/cpp/prebuilt/
+app/src/main/assets/models/
+*.jks

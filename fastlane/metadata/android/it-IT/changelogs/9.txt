@@ -1,0 +1,1 @@
+Prima versione con il codice pubblicato. Novità: salva tutte le chiamate in un backup e ripristinale in un'altra installazione.
