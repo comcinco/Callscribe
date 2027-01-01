@@ -35,6 +35,7 @@ faltan palabras y cubren 401 de las 501 perdidas; de 60 palabras subrayadas, 38 
 equivocadas), y se subraya el 1,8 % de las correctas.
 
 Al corregir un mensaje (`Correction.kt`), las palabras que no cambian conservan su momento en el audio.
+Al dividirlo entre las dos personas (`Split.kt`), las conservan todas.
 
 ## Modelos
 

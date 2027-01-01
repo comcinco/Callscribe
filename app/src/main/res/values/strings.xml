@@ -196,6 +196,10 @@
     <string name="restore_running">Restoring the backup…</string>
     <string name="restore_nothing">There were no new calls in the backup</string>
     <string name="restore_failed">Could not restore: the file may not be a Callscribe backup, or there is not enough space.</string>
+    <string name="msg_split">Split message</string>
+    <string name="split_help">Tap the word where the speaker changes. Tap it again to join them back.</string>
+    <string name="split_here">Split here</string>
+    <string name="split_join">Join with the previous part</string>
     <plurals name="n_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

@@ -5,12 +5,15 @@ package com.comcinco.callscribe
 
 import com.comcinco.callscribe.data.Bubble
 import com.comcinco.callscribe.data.Call
+import com.comcinco.callscribe.data.Piece
 import com.comcinco.callscribe.data.RecordedAt
 import com.comcinco.callscribe.data.UNHEARD
 import com.comcinco.callscribe.data.Word
 import com.comcinco.callscribe.data.corrected
 import com.comcinco.callscribe.data.parseWords
+import com.comcinco.callscribe.data.toggled
 import com.comcinco.callscribe.data.withMessage
+import com.comcinco.callscribe.data.withSplit
 import com.comcinco.callscribe.engine.Segmenter
 import com.comcinco.callscribe.engine.Summarizer
 import org.json.JSONArray
@@ -85,6 +88,23 @@ class TextTest {
         assertEquals("Primero", c.withMessage(0.0, 0, "Primero").bubbles.first().text)
         assertEquals("Solo", c.copy(bubbles = emptyList()).withMessage(2.0, 0, "Solo").bubbles.single().text)
         assertSame(c, c.withMessage(2.0, 0, "  "))
+    }
+
+    @Test fun dividirMensajes() {
+        // "buenas" la dice el otro en mitad de la frase: dos toques.
+        val p = listOf(Piece(0, 0)).toggled(1).toggled(2)
+        assertEquals(listOf(Piece(0, 0), Piece(1, 1), Piece(2, 0)), p)
+        val c = Call("x", "T", 1, "a", "es", bubbles = listOf(Bubble(1, listOf(Word("¿Sí?", 0.0, 0.5))), b))
+        val s = c.withSplit(1, p).bubbles
+        assertEquals(listOf("¿Sí?", "Hola,", "buenas", "tardes. $UNHEARD Adiós."), s.map { it.text })
+        assertEquals(listOf(1, 0, 1, 0), s.map { it.speaker })
+        assertEquals(b.words, s.drop(1).flatMap { it.words })
+        assertEquals(listOf(false, true, true, true), s.map { it.edited })
+        // El orden de los toques no importa; el mismo toque deshace.
+        assertEquals(p.map { it.from }, listOf(Piece(0, 0)).toggled(2).toggled(1).map { it.from })
+        assertEquals(listOf(Piece(0, 0), Piece(1, 1)), p.toggled(2))
+        assertEquals(p, p.toggled(0))
+        assertEquals(c, c.withSplit(1, listOf(Piece(0, 0))))
     }
 
     @Test fun resumen() {

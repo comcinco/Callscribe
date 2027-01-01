@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -21,6 +22,8 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -112,11 +115,14 @@ import com.comcinco.callscribe.R
 import com.comcinco.callscribe.TranscribeService
 import com.comcinco.callscribe.data.Bubble
 import com.comcinco.callscribe.data.Call
+import com.comcinco.callscribe.data.Piece
 import com.comcinco.callscribe.data.Progress
 import com.comcinco.callscribe.data.Settings
 import com.comcinco.callscribe.data.Status
 import com.comcinco.callscribe.data.corrected
+import com.comcinco.callscribe.data.toggled
 import com.comcinco.callscribe.data.withMessage
+import com.comcinco.callscribe.data.withSplit
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -250,20 +256,31 @@ private fun Conversation(
     // Mensaje nuevo que se está escribiendo: va delante de la burbuja [index] y empieza en [at] segundos.
     var adding by remember { mutableStateOf<NewMessage?>(null) }
     var removing by remember { mutableIntStateOf(-1) }
+    // Mensaje que se está dividiendo, y cómo queda.
+    var splitting by remember { mutableIntStateOf(-1) }
+    var pieces by remember { mutableStateOf(emptyList<Piece>()) }
+    fun split(i: Int) {
+        adding = null
+        editing = -1
+        splitting = i
+        pieces = listOf(Piece(0, bubbles[i].speaker))
+    }
     fun edit(i: Int) {
         adding = null
+        splitting = -1
         editing = i
         draft = bubbles[i].text.let { TextFieldValue(it, TextRange(it.length)) }
     }
     fun add(at: Double, speaker: Int) {
         editing = -1
+        splitting = -1
         adding = NewMessage(bubbles.indexOfLast { it.start <= at } + 1, at, speaker)
         draft = TextFieldValue()
     }
-    val writing = editing >= 0 || adding != null
-    BackHandler(writing) { editing = -1; adding = null }
+    val writing = editing >= 0 || adding != null || splitting >= 0
+    BackHandler(writing) { editing = -1; adding = null; splitting = -1 }
     // Se coloca arriba lo que se escribe, y otra vez cuando el teclado acaba de abrirse y deja menos sitio.
-    val target = adding?.index ?: editing
+    val target = adding?.index ?: maxOf(editing, splitting)
     val height by remember { derivedStateOf { list.layoutInfo.viewportSize.height } }
     LaunchedEffect(target, height) {
         if (target < 0) return@LaunchedEffect
@@ -300,12 +317,18 @@ private fun Conversation(
                     fun messages(from: Int, to: Int) = items(to - from, key = { from + it }) { k ->
                         val i = from + k
                         val b = call.bubbles[i]
-                        BubbleItem(
+                        if (i == splitting) SplitItem(
+                            b, call.me, pieces, if (i == active) word else -1, { pieces = it },
+                        ) { save ->
+                            val p = pieces
+                            if (save) onUpdate { it.withSplit(i, p) }
+                            splitting = -1
+                        } else BubbleItem(
                             b, mine = b.speaker == call.me,
                             firstOfTurn = i == 0 || call.bubbles[i - 1].speaker != b.speaker,
                             activeWord = if (i == active) word else -1,
                             draft = draft.takeIf { i == editing }, onDraft = { draft = it },
-                            onEdit = { edit(i) }, onAdd = { add(b.end.coerceAtLeast(b.start), 1 - b.speaker) }, onRemove = { removing = i },
+                            onEdit = { edit(i) }, onSplit = { split(i) }.takeIf { b.words.size > 1 }, onAdd = { add(b.end.coerceAtLeast(b.start), 1 - b.speaker) }, onRemove = { removing = i },
                             onEdited = { save ->
                                 val text = draft.text
                                 if (save) onUpdate { c -> c.copy(bubbles = c.bubbles.mapIndexed { k, x -> if (k == i) x.corrected(text) else x }) }
@@ -433,7 +456,7 @@ private fun SidesQuestion(onUpdate: ((Call) -> Call) -> Unit) = Hint(tr(R.string
 private fun BubbleItem(
     b: Bubble, mine: Boolean, firstOfTurn: Boolean, activeWord: Int,
     draft: TextFieldValue?, onDraft: (TextFieldValue) -> Unit, onEdit: () -> Unit, onEdited: (Boolean) -> Unit,
-    onAdd: () -> Unit, onRemove: () -> Unit,
+    onSplit: (() -> Unit)?, onAdd: () -> Unit, onRemove: () -> Unit,
     onSeek: (Double) -> Unit, onMove: () -> Unit, onCopy: () -> Unit,
 ) {
     val colors = LocalChatColors.current
@@ -466,8 +489,9 @@ private fun BubbleItem(
                 .then(if (draft != null) Modifier else Modifier.semantics(mergeDescendants = true) {
                     contentDescription = tr(if (mine) R.string.you else R.string.other) + ": " + b.text
                     onClick(tr(R.string.listen_here)) { onSeek(b.start); true }
-                    customActions = listOf(
+                    customActions = listOfNotNull(
                         CustomAccessibilityAction(tr(R.string.msg_edit)) { onEdit(); true },
+                        onSplit?.let { CustomAccessibilityAction(tr(R.string.msg_split)) { it(); true } },
                         CustomAccessibilityAction(tr(R.string.msg_add)) { onAdd(); true },
                         CustomAccessibilityAction(tr(R.string.msg_delete)) { onRemove(); true },
                         CustomAccessibilityAction(tr(R.string.msg_move)) { onMove(); true },
@@ -500,11 +524,71 @@ private fun BubbleItem(
             )
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(tr(R.string.msg_edit)) }, { menu = false; onEdit() })
+                onSplit?.let { DropdownMenuItem({ Text(tr(R.string.msg_split)) }, { menu = false; it() }) }
                 DropdownMenuItem({ Text(tr(R.string.msg_add)) }, { menu = false; onAdd() })
                 DropdownMenuItem({ Text(tr(R.string.msg_move)) }, { menu = false; onMove() })
                 DropdownMenuItem({ Text(tr(R.string.msg_copy)) }, { menu = false; onCopy() })
                 DropdownMenuItem({ Text(tr(R.string.msg_delete)) }, { menu = false; onRemove() })
             }
+        }
+    }
+}
+
+/** El mensaje mientras se divide: cada trozo ya en el lado y con el color de quien lo dice. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SplitItem(
+    b: Bubble, me: Int, pieces: List<Piece>, activeWord: Int, onPieces: (List<Piece>) -> Unit, onDone: (Boolean) -> Unit,
+) = Surface(
+    Modifier.fillMaxWidth().padding(vertical = 10.dp), shape = RoundedCornerShape(18.dp),
+    color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
+) {
+    Column(Modifier.padding(12.dp), Arrangement.spacedBy(6.dp)) {
+        Text(tr(R.string.split_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val colors = LocalChatColors.current
+        pieces.forEachIndexed { k, p ->
+            val mine = p.speaker == me
+            val fg = if (mine) colors.onMine else colors.onTheirs
+            val who = tr(if (mine) R.string.you else R.string.other)
+            Box(Modifier.fillMaxWidth(), if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                Column(
+                    Modifier.padding(start = if (mine) 32.dp else 0.dp, end = if (mine) 0.dp else 32.dp).widthIn(max = 480.dp)
+                        .clip(RoundedCornerShape(14.dp)).background(if (mine) colors.mine else colors.theirs)
+                        .border(1.dp, fg.copy(alpha = 0.2f), RoundedCornerShape(14.dp)).padding(8.dp),
+                ) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .clickable(onClickLabel = tr(R.string.msg_move), role = Role.Button) {
+                                onPieces(pieces.mapIndexed { n, x -> if (n == k) x.copy(speaker = 1 - x.speaker) else x })
+                            }
+                            .border(1.dp, fg.copy(alpha = 0.4f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 8.dp),
+                        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+                    ) {
+                        Text(who, color = fg, style = MaterialTheme.typography.labelLarge)
+                        Icon(painterResource(R.drawable.ic_swap), null, Modifier.size(16.dp), tint = fg)
+                    }
+                    FlowRow {
+                        for (n in p.from until (pieces.getOrNull(k + 1)?.from ?: b.words.size)) {
+                            val on = n == activeWord
+                            Text(
+                                b.words[n].text,
+                                Modifier.clip(RoundedCornerShape(6.dp))
+                                    .clickable(
+                                        n > 0, tr(if (n == p.from) R.string.split_join else R.string.split_here), Role.Button,
+                                    ) { onPieces(pieces.toggled(n)) }
+                                    .padding(vertical = 5.dp)
+                                    .background(if (on) colors.word else Color.Transparent, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 3.dp, vertical = 3.dp),
+                                color = if (on) colors.onWord else fg, fontSize = 16.sp, lineHeight = 22.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.align(Alignment.End)) {
+            TextButton({ onDone(false) }) { Text(tr(R.string.cancel)) }
+            TextButton({ onDone(true) }, enabled = pieces != listOf(Piece(0, b.speaker))) { Text(tr(R.string.save)) }
         }
     }
 }

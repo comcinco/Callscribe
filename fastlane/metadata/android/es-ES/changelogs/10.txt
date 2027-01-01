@@ -1,0 +1,1 @@
+Novedad: divide un mensaje cuando los dos habláis a la vez y elige quién dice cada parte. Mantén pulsado el mensaje para hacerlo.

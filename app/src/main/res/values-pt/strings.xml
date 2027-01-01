@@ -195,6 +195,10 @@
     <string name="restore_running">A restaurar a cópia…</string>
     <string name="restore_nothing">Não havia nenhuma chamada nova na cópia</string>
     <string name="restore_failed">Não foi possível restaurar: o ficheiro pode não ser uma cópia do Callscribe ou falta espaço.</string>
+    <string name="msg_split">Dividir mensagem</string>
+    <string name="split_help">Toque na palavra em que muda quem fala. Toque de novo para voltar a unir.</string>
+    <string name="split_here">Dividir aqui</string>
+    <string name="split_join">Unir ao anterior</string>
     <plurals name="n_selected">
         <item quantity="one">%d selecionada</item>
         <item quantity="many">%d selecionadas</item>

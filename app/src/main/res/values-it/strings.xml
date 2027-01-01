@@ -195,6 +195,10 @@
     <string name="restore_running">Ripristino del backup…</string>
     <string name="restore_nothing">Nel backup non c\'erano chiamate nuove</string>
     <string name="restore_failed">Impossibile ripristinare: il file potrebbe non essere un backup di Callscribe o manca spazio.</string>
+    <string name="msg_split">Dividi messaggio</string>
+    <string name="split_help">Tocca la parola in cui cambia chi parla. Toccala di nuovo per riunire.</string>
+    <string name="split_here">Dividi qui</string>
+    <string name="split_join">Unisci al precedente</string>
     <plurals name="n_selected">
         <item quantity="one">%d selezionata</item>
         <item quantity="many">%d selezionate</item>

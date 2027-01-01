@@ -25,8 +25,8 @@ android {
         manifestPlaceholders["nombre"] = if (bridge) "Callscribe (anterior)" else "Callscribe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.2.0"
+        versionCode = 10
+        versionName = "1.3.0"
         ndk { abiFilters += abis }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }

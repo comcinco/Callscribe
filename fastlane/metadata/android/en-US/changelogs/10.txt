@@ -1,0 +1,1 @@
+New: split a message when both people talk over each other, and choose who says each part. Press and hold a message to do it.

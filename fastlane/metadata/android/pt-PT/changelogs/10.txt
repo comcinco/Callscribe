@@ -1,0 +1,1 @@
+Novidade: divida uma mensagem quando os dois falam ao mesmo tempo e escolha quem diz cada parte. Mantenha a mensagem premida.
