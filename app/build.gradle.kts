@@ -23,10 +23,12 @@ android {
         }
         manifestPlaceholders["puente"] = bridge.toString()
         manifestPlaceholders["nombre"] = if (bridge) "Callscribe (anterior)" else "Callscribe"
+        // Solo los APK de GitHub se actualizan solos; de la versión de F-Droid se encarga F-Droid.
+        buildConfigField("boolean", "SELF_UPDATE", project.hasProperty("original").toString())
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.4.0"
+        versionCode = 12
+        versionName = "1.5.0"
         ndk { abiFilters += abis }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -49,6 +51,8 @@ android {
         }
     }
 
+    if (project.hasProperty("original")) for (type in listOf("debug", "release")) sourceSets[type].setRoot("src/original")
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -66,7 +70,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     // Bibliotecas comprimidas: el APK baja de 37 MB a menos de la mitad.
     packaging { jniLibs { useLegacyPackaging = true } }
 }

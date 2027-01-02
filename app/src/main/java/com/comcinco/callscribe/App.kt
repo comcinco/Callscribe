@@ -9,6 +9,7 @@ import com.comcinco.callscribe.data.CallStore
 import com.comcinco.callscribe.data.SettingsStore
 import com.comcinco.callscribe.data.UNHEARD
 import com.comcinco.callscribe.models.ModelStore
+import com.comcinco.callscribe.update.AppUpdater
 
 class App : Application() {
     val store by lazy { CallStore(this) }
@@ -16,6 +17,7 @@ class App : Application() {
     val models by lazy { ModelStore(this) }
     val handover by lazy { HandoverImporter(this) }
 
+    val updater by lazy { AppUpdater(this) }
     val backup by lazy { Backup(this) }
 
     override fun onCreate() {

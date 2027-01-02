@@ -22,12 +22,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.comcinco.callscribe.data.Call
 import com.comcinco.callscribe.data.Status
 import com.comcinco.callscribe.models.ModelId
@@ -40,7 +42,9 @@ import com.comcinco.callscribe.ui.ModelsScreen
 import com.comcinco.callscribe.ui.clock
 import com.comcinco.callscribe.data.Mode
 import com.comcinco.callscribe.ui.AboutScreen
+import com.comcinco.callscribe.ui.AppUpdateDialog
 import com.comcinco.callscribe.ui.UpdateDialog
+import com.comcinco.callscribe.update.AppUpdater
 import com.comcinco.callscribe.ui.chatColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,6 +54,7 @@ import java.io.IOException
 class MainActivity : ComponentActivity() {
     private val store get() = (application as App).store
     private val snackbar = SnackbarHostState()
+    private val updater get() = (application as App).updater
     private val models get() = (application as App).models
     private var openId by mutableStateOf<String?>(null)
     private var showModels by mutableStateOf(false)
@@ -89,6 +94,7 @@ class MainActivity : ComponentActivity() {
                     val handover by (application as App).handover.state.collectAsStateWithLifecycle()
                     val backup by (application as App).backup.state.collectAsStateWithLifecycle()
                     val checking by models.checking.collectAsStateWithLifecycle()
+                    val appUpdate by updater.state.collectAsStateWithLifecycle()
                     val call = calls.firstOrNull { it.id == openId }
                     if (showModels) {
                         BackHandler { showModels = false }
@@ -111,7 +117,10 @@ class MainActivity : ComponentActivity() {
                     } else if (showColors) {
                         BackHandler { showColors = false }
                         ColorsScreen(look, { showColors = false }, settings::update)
-                    } else if (showAbout) AboutScreen { showAbout = false }
+                    } else if (showAbout) AboutScreen(
+                        { showAbout = false }, appUpdate.checking, snackbar,
+                        onCheck = { lifecycleScope.launch { updater.checkNow()?.let { snackbar.showSnackbar(it) } }; Unit }.takeIf { AppUpdater.ENABLED },
+                    )
                     else if (call == null) HomeScreen(
                         calls, progress, lang, snackbar, modelState, { showModels = true }, { showColors = true }, { showAbout = true },
                         offerSummaries = !look.summaryDeclined && modelState.ready &&
@@ -152,8 +161,14 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+                    // Nunca encima de una conversación. Si hay app nueva, los modelos esperan a la siguiente pregunta.
+                    val askApp = appUpdate.open && call == null && !showModels && !showColors
+                    if (askApp) AppUpdateDialog(appUpdate, updater::download, ::installUpdate, updater::close)
+                    LaunchedEffect(appUpdate.apk) {
+                        if (appUpdate.apk != null && !appUpdate.launched) lifecycle.withResumed { installUpdate() }
+                    }
                     val newer = modelState.filterValues { it.askUpdate }
-                    if (newer.isNotEmpty() && call == null && !showModels && !showColors && !showAbout) UpdateDialog(
+                    if (newer.isNotEmpty() && !askApp && call == null && !showModels && !showColors && !showAbout) UpdateDialog(
                         newer,
                         onUpdate = { models.want(newer.keys); askNotifications(); TranscribeService.start(this) },
                         onLater = { models.decline(newer.keys) },
@@ -168,6 +183,7 @@ class MainActivity : ComponentActivity() {
         (application as App).handover.check()
         resumePending()
         lifecycleScope.launch { models.checkOnEntry() }
+        updater.checkOnEntry()
     }
 
     private fun resumePending() {
@@ -224,6 +240,14 @@ class MainActivity : ComponentActivity() {
 
     private fun askNotifications() {
         if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun installUpdate() {
+        try {
+            updater.installer()?.let(::startActivity) ?: updater.failed()
+        } catch (e: ActivityNotFoundException) {
+            updater.failed()
+        }
     }
 
     private fun exportPdf(call: Call) {

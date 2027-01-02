@@ -7,7 +7,7 @@ models. Speech in Spanish, English, Italian and Portuguese. Free software, GPL 3
 ---
 
 App Android que convierte la grabación de una llamada en un chat: separa las dos voces, las pasa a texto y las muestra
-en burbujas que siguen al audio. Todo ocurre en el móvil; Internet solo se usa para descargar los modelos.
+en burbujas que siguen al audio. Todo ocurre en el móvil; Internet solo se usa para descargar los modelos y las versiones nuevas.
 
 ## Cómo funciona
 
@@ -58,7 +58,9 @@ La receta para F-Droid está en `fdroid/`.
 ## Identificadores
 
 - `io.github.comcinco.callscribe`: el normal, y el de F-Droid.
-- `com.comcinco.callscribe` (`-Poriginal`): el de los APK que se repartieron antes de publicar el código.
+- `com.comcinco.callscribe` (`-Poriginal`): el de los APK de GitHub. Son los únicos que se actualizan desde la app
+  (`update/`, con el permiso y el `FileProvider` de `src/original`): mira la última versión publicada en GitHub, pregunta,
+  la descarga, comprueba su SHA-256 y abre el instalador de Android. La versión de F-Droid se compila sin eso.
 - `com.comcinco.llamadachat` (`-Ppuente`): el que tuvo hasta la 1.0. `Handover.kt` deja que la app `-Poriginal`, con la
   misma firma, copie sus datos.
 

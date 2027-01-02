@@ -215,6 +215,12 @@
     <string name="time_here_help">“Here” is where the player is: %1$s</string>
     <string name="time_listen">Listen</string>
     <string name="menu_close">Close the options</string>
+    <string name="app_update_title">Callscribe %1$s is available</string>
+    <string name="app_update_text">You have %1$s. The download is %2$s and your transcriptions are kept.</string>
+    <string name="app_update_ready">It is downloaded. Android will ask you to confirm the installation.</string>
+    <string name="app_update_install">Install</string>
+    <string name="app_update_failed">Could not update. Try again.</string>
+    <string name="app_update_wrong">What was published cannot update this app.</string>
     <plurals name="n_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

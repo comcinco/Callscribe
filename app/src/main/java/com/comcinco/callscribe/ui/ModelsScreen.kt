@@ -39,7 +39,7 @@ import com.comcinco.callscribe.R
 import com.comcinco.callscribe.models.ModelId
 import com.comcinco.callscribe.models.ModelState
 
-private fun mb(bytes: Long) =
+fun mb(bytes: Long) =
     if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "${(bytes + 500_000) / 1_000_000} MB"
 private fun size(id: ModelId, s: ModelState?) = s?.remote?.bytes?.takeIf { it > 0 } ?: id.approxBytes
 

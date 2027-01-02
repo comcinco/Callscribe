@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INTERNET solo sirve para descargar los modelos (ModelSource). Las llamadas no salen del móvil. -->
+<!-- INTERNET solo sirve para descargar los modelos (ModelSource) y, en los APK de GitHub, la app (update/). Las llamadas no salen del móvil. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

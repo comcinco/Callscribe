@@ -214,6 +214,12 @@
     <string name="time_here_help">«Aqui» é onde está o leitor: %1$s</string>
     <string name="time_listen">Ouvir</string>
     <string name="menu_close">Fechar as opções</string>
+    <string name="app_update_title">Callscribe %1$s disponível</string>
+    <string name="app_update_text">Tem a %1$s. São transferidos %2$s e as suas transcrições conservam-se.</string>
+    <string name="app_update_ready">Já foi transferida. O Android vai pedir-lhe que confirme a instalação.</string>
+    <string name="app_update_install">Instalar</string>
+    <string name="app_update_failed">Não foi possível atualizar. Tente de novo.</string>
+    <string name="app_update_wrong">O que foi publicado não serve para atualizar esta app.</string>
     <plurals name="n_selected">
         <item quantity="one">%d selecionada</item>
         <item quantity="many">%d selecionadas</item>

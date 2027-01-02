@@ -22,7 +22,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,11 +57,12 @@ private val MADE_WITH = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, checking: Boolean, snackbar: SnackbarHostState, onCheck: (() -> Unit)?) {
     // Archivo de licencia que se está leyendo.
     var reading by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler { if (reading != null) reading = null else onBack() }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -84,6 +88,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 ) { Image(painterResource(R.drawable.ic_fg), null, Modifier.fillMaxSize()) }
                 Text(tr(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(tr(R.string.version, version), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Solo en los APK de GitHub: la de F-Droid la actualiza F-Droid.
+                onCheck?.let { OutlinedButton(it, enabled = !checking) { Text(tr(if (checking) R.string.searching else R.string.search_updates)) } }
                 Text(tr(R.string.about_what), Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
             }
             Section(R.string.about_private) { Text(tr(R.string.about_private_text)) }

@@ -1,0 +1,1 @@
+Arreglos internos. Los APK de GitHub ya se pueden actualizar desde la propia app; esta versión la sigue actualizando F-Droid.

@@ -1,0 +1,1 @@
+Internal changes. The APKs from GitHub can now be updated from the app itself; this version is still updated by F-Droid.
