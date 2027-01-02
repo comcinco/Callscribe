@@ -1,0 +1,1 @@
+- En la línea de tiempo ya se puede dividir un mensaje: toca la burbuja, pulsa dividir y toca la palabra con la que empieza el segundo.

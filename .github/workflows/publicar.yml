@@ -1,0 +1,37 @@
+# Publica una versión con el APK ya firmado. Se pone en marcha al subir a la rama «publicar», que solo lleva:
+#   Callscribe-X.Y.apk, notas.md y commit (el código del que salió el APK).
+# La clave de firma no está aquí: el APK llega firmado y solo se comprueba que lo firmó la de siempre.
+name: Publicar
+on:
+  push:
+    branches: [publicar]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CERT: f5a876e7dbd9fa9c75195332a3ca17e74455d6dbcb08b6041a205bdab375b83f
+        run: |
+          set -euo pipefail
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          apk=$(ls Callscribe-*.apk)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $CERT"
+          info=$("$tools/aapt2" dump badging "$apk")
+          grep -q "^package: name='com.comcinco.callscribe'" <<< "$info"
+          version=$(sed -n "s/^package:.* versionName='\([0-9.]*\)'.*/\1/p" <<< "$info")
+          test -n "$version"
+          commit=$(cat commit)
+          gh api "repos/$GH_REPO/contents/app/build.gradle.kts?ref=$commit" -H 'Accept: application/vnd.github.raw' | grep -qF "\"$version\""
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::La $version ya estaba publicada: todo comprobado, no se toca."
+            exit 0
+          fi
+          gh release create "v$version" "$apk" --target "$commit" --title "Callscribe $version" --notes-file notas.md --latest
