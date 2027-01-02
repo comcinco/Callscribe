@@ -4,6 +4,7 @@
 package com.comcinco.callscribe.ui
 
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +61,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +98,7 @@ import com.comcinco.callscribe.data.blankBubble
 import com.comcinco.callscribe.data.retimed
 import com.comcinco.callscribe.data.span
 import com.comcinco.callscribe.data.timed
+import com.comcinco.callscribe.data.withCut
 import com.comcinco.callscribe.data.withNew
 import com.comcinco.callscribe.data.withText
 import com.comcinco.callscribe.engine.AudioDecoder
@@ -204,6 +208,9 @@ fun Timeline(call: Call, state: TimelineState, player: CallPlayer, sound: Sound?
     val duration = call.durationMs / 1000.0
     var drag by remember { mutableStateOf<Drag?>(null) }
     var writing by remember { mutableStateOf(false) }
+    // Se está eligiendo por qué palabra partir la burbuja elegida.
+    var cutting by remember(state.selected) { mutableStateOf(false) }
+    BackHandler(cutting) { cutting = false }
     if (state.pxPerSecond == 0f) state.pxPerSecond = with(density) { 56.dp.toPx() }
 
     /** Cómo va quedando lo que se arrastra. */
@@ -348,7 +355,14 @@ fun Timeline(call: Call, state: TimelineState, player: CallPlayer, sound: Sound?
             val d = drag
             for (i in visible) if (i < call.bubbles.size && i != d?.index) key(i) {
                 val original = call.bubbles[i]
-                Block(original, original.speaker == call.me, i == state.selected, state, Modifier.zIndex(if (i == state.selected) 1f else 0f).offset(x = left(original.speaker)).width(lane)) {
+                Block(
+                    original, original.speaker == call.me, i == state.selected, state,
+                    Modifier.zIndex(if (i == state.selected) 1f else 0f).offset(x = left(original.speaker)).width(lane),
+                    onCut = { word: Int ->
+                        cutting = false
+                        state.apply(change) { it.withCut(i, word) }
+                    }.takeIf { cutting && i == state.selected }, lane = lane,
+                ) {
                     state.selected = i
                     state.follow = false
                     player.pause()
@@ -360,7 +374,7 @@ fun Timeline(call: Call, state: TimelineState, player: CallPlayer, sound: Sound?
             if (held != null) Block(held, held.speaker == call.me, true, state, Modifier.zIndex(1f).offset(x = left(held.speaker)).width(lane)) {}
             Overlay(chosen?.span, state) { player.positionMs / 1000.0 }
             // Lo que se agarra va aparte de lo que se ve, y no cambia mientras dura el arrastre.
-            if (chosen != null && d?.grip != Grip.NEW) for (grip in listOf(Grip.BODY, Grip.START, Grip.END)) key(grip) {
+            if (chosen != null && !cutting && d?.grip != Grip.NEW) for (grip in listOf(Grip.BODY, Grip.START, Grip.END)) key(grip) {
                 val shown by rememberUpdatedState(chosen)
                 val begin by rememberUpdatedState { y: Float -> start(state.selected, call.bubbles[state.selected], grip, y) }
                 val end by rememberUpdatedState(::drop)
@@ -394,7 +408,7 @@ fun Timeline(call: Call, state: TimelineState, player: CallPlayer, sound: Sound?
         }
         val selected = drag?.let { it.base.timed(it.span()) } ?: call.bubbles.getOrNull(state.selected)
         Panel(
-            selected,
+            selected, cutting, onCutting = { player.pause(); cutting = it },
             onListen = { selected?.let { state.follow = false; player.playSpan((it.start * 1000).toLong(), (it.end * 1000).toLong()) } },
             onWrite = { player.pause(); writing = true },
             onSwap = {
@@ -480,7 +494,10 @@ private fun Overlay(chosen: Span?, state: TimelineState, now: () -> Double) {
 
 /** Una burbuja tan alta como dura. */
 @Composable
-private fun Block(b: Bubble, mine: Boolean, chosen: Boolean, state: TimelineState, modifier: Modifier, onTap: () -> Unit) {
+private fun Block(
+    b: Bubble, mine: Boolean, chosen: Boolean, state: TimelineState, modifier: Modifier,
+    onCut: ((Int) -> Unit)? = null, lane: Dp = 0.dp, onTap: () -> Unit,
+) {
     val colors = LocalChatColors.current
     val fg = if (mine) colors.onMine else colors.onTheirs
     val density = LocalDensity.current
@@ -491,10 +508,20 @@ private fun Block(b: Bubble, mine: Boolean, chosen: Boolean, state: TimelineStat
     }
     val tap by rememberUpdatedState(onTap)
     val tall = with(density) { ((b.end - b.start) * state.pxPerSecond).toFloat().toDp() }
-    val shape = RoundedCornerShape(minOf(12.dp, maxOf(tall, MIN_HEIGHT) / 2))
+    val widths = remember(words) { words.map { it.size.width.toFloat() } }
+    // Para partirla hay que ver todas las palabras, aunque dure menos de lo que ocupan.
+    val needed = if (onCut == null) MIN_HEIGHT else with(density) {
+        val n = textLines(b, widths, 4.dp.toPx(), (lane - PAD * 2).toPx(), 17.sp.toPx(), Float.MAX_VALUE, state.pxPerSecond).size
+        (17.sp.toPx() * n).toDp() + PAD * 2
+    }
+    val height = maxOf(tall, MIN_HEIGHT, needed).coerceAtMost(20_000.dp)
+    val shape = RoundedCornerShape(minOf(12.dp, height / 2))
+    val cut by rememberUpdatedState(onCut)
+    // Dónde se dibujó cada palabra, para saber cuál se toca.
+    val places = remember { mutableListOf<Rect>() }
     Canvas(
         modifier.offset { IntOffset(0, ((b.start - state.top) * state.pxPerSecond).coerceIn(-1e6, 1e6).toInt()) }
-            .height(maxOf(tall, MIN_HEIGHT).coerceAtMost(20_000.dp))
+            .height(height)
             .background(if (mine) colors.mine else colors.theirs, shape)
             .border(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else colors.wall, shape)
             .semantics {
@@ -502,15 +529,32 @@ private fun Block(b: Bubble, mine: Boolean, chosen: Boolean, state: TimelineStat
                 selected = chosen
                 onClick { tap(); true }
             }
-            .pointerInput(Unit) { detectTapGestures { tap() } },
+            .pointerInput(Unit) {
+                detectTapGestures { at ->
+                    val c = cut
+                    if (c == null) tap()
+                    else places.indices.minByOrNull { k ->
+                        // El renglón manda; dentro de él, la palabra más cercana.
+                        val r = places[k]
+                        maxOf(r.top - at.y, at.y - r.bottom, 0f) * 100 + maxOf(r.left - at.x, at.x - r.right, 0f)
+                    }?.takeIf { it > 0 }?.let(c)
+                }
+            },
     ) {
         val line = 17.sp.toPx()
         val pad = PAD.toPx()
         val top = if (size.height < line + pad * 2) (size.height - line) / 2 else pad
-        val lines = textLines(b, words.map { it.size.width.toFloat() }, 4.dp.toPx(), size.width - pad * 2, line, size.height - top * 2, state.pxPerSecond)
+        val lines = textLines(b, widths, 4.dp.toPx(), size.width - pad * 2, line, size.height - top * 2, state.pxPerSecond)
+        places.clear()
         for (l in lines) {
             var x = pad
             for (k in l.from until l.to) {
+                val place = Rect(Offset(x, top + l.y), Size(words[k].size.width.toFloat(), line))
+                places += place
+                if (onCut != null && k > 0) drawRoundRect(
+                    fg.copy(alpha = 0.2f), Offset(place.left - 1.5.dp.toPx(), place.top + 1.dp.toPx()),
+                    Size(place.width + 3.dp.toPx(), line - 2.dp.toPx()), CornerRadius(4.dp.toPx()),
+                )
                 drawText(words[k], topLeft = Offset(x, top + l.y))
                 x += words[k].size.width + 4.dp.toPx()
             }
@@ -520,20 +564,26 @@ private fun Block(b: Bubble, mine: Boolean, chosen: Boolean, state: TimelineStat
 
 /** Lo que se puede hacer con la burbuja elegida, o cómo se usa esto si no hay ninguna. */
 @Composable
-private fun Panel(b: Bubble?, onListen: () -> Unit, onWrite: () -> Unit, onSwap: () -> Unit, onRemove: () -> Unit) =
+private fun Panel(b: Bubble?, cutting: Boolean, onCutting: (Boolean) -> Unit, onListen: () -> Unit, onWrite: () -> Unit, onSwap: () -> Unit, onRemove: () -> Unit) =
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (b == null) {
                 Text(tr(R.string.timeline_help), Modifier.padding(end = 12.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
                 return@Row
             }
+            if (cutting) {
+                Text(tr(R.string.timeline_cut), Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                TextButton({ onCutting(false) }) { Text(tr(R.string.cancel)) }
+                return@Row
+            }
             Text(
                 "${clockTenths(b.start)} – ${clockTenths(b.end)}", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 2,
             )
             if (b.blank) TextButton(onWrite) { Text(tr(R.string.timeline_write)) }
             ActionIcon(R.drawable.ic_play, tr(R.string.time_listen), onClick = onListen)
             if (!b.blank) ActionIcon(R.drawable.ic_edit, tr(R.string.msg_edit), onClick = onWrite)
+            if (b.words.size > 1) ActionIcon(R.drawable.ic_split, tr(R.string.msg_split)) { onCutting(true) }
             ActionIcon(R.drawable.ic_swap, tr(R.string.msg_move), onClick = onSwap)
             ActionIcon(R.drawable.ic_delete, tr(R.string.msg_delete), onClick = onRemove)
         }

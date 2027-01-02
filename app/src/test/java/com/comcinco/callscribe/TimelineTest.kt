@@ -40,6 +40,17 @@ class TimelineTest {
         assertEquals(5.5, r.call.bubbles[1].words[1].start, 1e-9)
     }
 
+    @Test fun partirConservaLosTiempos() {
+        val r = call.withCut(0, 1)
+        assertEquals(1, r.index)
+        assertEquals(listOf("hola", "Ana", "dime"), r.call.bubbles.map { it.text })
+        assertEquals(listOf(Span(1.0, 1.4), Span(1.5, 2.0), Span(3.0, 3.5)), r.call.bubbles.map { it.span })
+        assertEquals(listOf(0, 0, 1), r.call.bubbles.map { it.speaker })
+        // Antes de la primera palabra o después de la última no hay nada que partir.
+        assertEquals(Edited(call, 0), call.withCut(0, 0))
+        assertEquals(Edited(call, 1), call.withCut(1, 1))
+    }
+
     @Test fun crearYEscribir() {
         val r = call.withNew(blankBubble(1, Span(2.2, 2.9)))
         assertEquals(1, r.index)

@@ -1,0 +1,1 @@
+You can now split a message in the timeline: tap the word the second one starts with.

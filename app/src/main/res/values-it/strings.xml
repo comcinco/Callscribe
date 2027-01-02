@@ -225,6 +225,7 @@
     <string name="done">Fatto</string>
     <string name="timeline_help">Tocca un fumetto per spostarlo. Tieni premuto uno spazio vuoto per crearne uno. Pizzica per ingrandire.</string>
     <string name="timeline_write">Scrivi</string>
+    <string name="timeline_cut">Tocca la parola con cui inizia il secondo messaggio.</string>
     <plurals name="n_selected">
         <item quantity="one">%d selezionata</item>
         <item quantity="many">%d selezionate</item>

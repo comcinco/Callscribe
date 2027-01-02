@@ -225,6 +225,7 @@
     <string name="done">Concluído</string>
     <string name="timeline_help">Toque num balão para o mover. Mantenha premido um espaço vazio para criar outro. Belisque para ampliar.</string>
     <string name="timeline_write">Escrever</string>
+    <string name="timeline_cut">Toque na palavra com que começa a segunda mensagem.</string>
     <plurals name="n_selected">
         <item quantity="one">%d selecionada</item>
         <item quantity="many">%d selecionadas</item>

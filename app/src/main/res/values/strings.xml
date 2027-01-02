@@ -226,6 +226,7 @@
     <string name="done">Done</string>
     <string name="timeline_help">Tap a bubble to move it. Press and hold an empty spot to create one. Pinch to zoom.</string>
     <string name="timeline_write">Write</string>
+    <string name="timeline_cut">Tap the word the second message starts with.</string>
     <plurals name="n_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

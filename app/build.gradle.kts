@@ -27,8 +27,8 @@ android {
         buildConfigField("boolean", "SELF_UPDATE", project.hasProperty("original").toString())
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.6.0"
+        versionCode = 14
+        versionName = "1.7.0"
         ndk { abiFilters += abis }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }

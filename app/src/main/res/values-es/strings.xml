@@ -225,6 +225,7 @@
     <string name="done">Listo</string>
     <string name="timeline_help">Toca una burbuja para moverla. Mantén pulsado un hueco para crear otra. Pellizca para ampliar.</string>
     <string name="timeline_write">Escribir</string>
+    <string name="timeline_cut">Toca la palabra con la que empieza el segundo mensaje.</string>
     <plurals name="n_selected">
         <item quantity="one">%d seleccionada</item>
         <item quantity="many">%d seleccionadas</item>

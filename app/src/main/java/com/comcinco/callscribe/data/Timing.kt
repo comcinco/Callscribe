@@ -88,3 +88,11 @@ fun Call.withNew(b: Bubble): Edited = placing(b, bubbles)
 
 fun Call.withText(index: Int, text: String): Edited =
     placing(bubbles[index].let { old -> old.corrected(text).let { if (old.blank) it.timed(old.span) else it } }, bubbles.filterIndexed { k, _ -> k != index })
+
+/** El mensaje partido en dos: el segundo empieza en [word], lo dice la misma persona y es el que queda elegido. */
+fun Call.withCut(index: Int, word: Int): Edited {
+    val b = bubbles[index]
+    if (word !in 1 until b.words.size) return Edited(this, index)
+    val first = b.copy(words = b.words.take(word), edited = true)
+    return placing(b.copy(words = b.words.drop(word), edited = true), bubbles.mapIndexed { k, x -> if (k == index) first else x })
+}
