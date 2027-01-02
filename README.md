@@ -56,6 +56,9 @@ Las bibliotecas nativas se compilan todas desde su código. ONNX Runtime tambié
 telemetría de Microsoft; `scripts/setup.sh` la deja fuera. Por eso la primera compilación tarda cerca de una hora.
 La receta para F-Droid está en `fdroid/`.
 
+Las versiones las publica GitHub (`.github/workflows/publicar.yml`) con el APK ya firmado que llega a la rama `publicar`:
+comprueba la firma, el identificador y que la versión sea la del código. La clave de firma no está en GitHub.
+
 ## Identificadores
 
 - `io.github.comcinco.callscribe`: el normal, y el de F-Droid.
