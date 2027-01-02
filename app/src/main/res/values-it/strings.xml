@@ -220,6 +220,11 @@
     <string name="app_update_install">Installa</string>
     <string name="app_update_failed">Aggiornamento non riuscito. Riprova.</string>
     <string name="app_update_wrong">Quanto pubblicato non può aggiornare questa app.</string>
+    <string name="timeline">Regola i tempi</string>
+    <string name="undo">Annulla</string>
+    <string name="done">Fatto</string>
+    <string name="timeline_help">Tocca un fumetto per spostarlo. Tieni premuto uno spazio vuoto per crearne uno. Pizzica per ingrandire.</string>
+    <string name="timeline_write">Scrivi</string>
     <plurals name="n_selected">
         <item quantity="one">%d selezionata</item>
         <item quantity="many">%d selezionate</item>

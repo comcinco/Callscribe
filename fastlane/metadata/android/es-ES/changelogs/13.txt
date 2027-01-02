@@ -1,0 +1,1 @@
+Línea de tiempo: ve cada mensaje a su hora junto al dibujo del sonido, arrástralo para moverlo, alárgalo o acórtalo, y crea mensajes nuevos donde falten. Se puede deshacer.

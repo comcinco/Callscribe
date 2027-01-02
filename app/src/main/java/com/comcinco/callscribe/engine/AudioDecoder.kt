@@ -20,10 +20,11 @@ import kotlin.math.abs
 object AudioDecoder {
     const val RATE = 16000
 
-    /** [peaks]: pico de cada décima de segundo, 0..32767. */
+    /** [peaks]: picos de 0 a 32767, tantos por segundo como se hayan pedido. */
     class Result(val durationMs: Long, val peaks: List<Int>)
 
-    fun decode(input: File, output: File, progress: ProgressListener): Result {
+    /** Sin [output] solo se sacan los picos. */
+    fun decode(input: File, output: File?, peaksPerSecond: Int = 10, progress: ProgressListener): Result {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(input.path)
@@ -36,7 +37,7 @@ object AudioDecoder {
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                return run(extractor, codec, format, output, progress)
+                return run(extractor, codec, format, Writer(output, RATE / peaksPerSecond), progress)
             } finally {
                 codec.release()
             }
@@ -45,8 +46,8 @@ object AudioDecoder {
         }
     }
 
-    private class Writer(file: File) : AutoCloseable {
-        private val out = file.outputStream()
+    private class Writer(file: File?, private val window: Int) : AutoCloseable {
+        private val out = file?.outputStream()
         private val buf = ByteArray(1 shl 16)
         private var used = 0
         val peaks = mutableListOf<Int>()
@@ -59,22 +60,24 @@ object AudioDecoder {
             buf[used++] = v.toByte()
             buf[used++] = (v shr 8).toByte()
             peak = maxOf(peak, abs(v))
-            if (++samples % (RATE / 10) == 0L) {
+            if (++samples % window == 0L) {
                 peaks += peak
                 peak = 0
             }
         }
 
         private fun flush() {
-            out.write(buf, 0, used)
+            out?.write(buf, 0, used)
             used = 0
         }
 
-        override fun close() = out.use { flush() }
+        override fun close() {
+            out.use { flush() }
+        }
     }
 
     private fun run(
-        ex: MediaExtractor, codec: MediaCodec, format: MediaFormat, output: File, progress: ProgressListener,
+        ex: MediaExtractor, codec: MediaCodec, format: MediaFormat, writer: Writer, progress: ProgressListener,
     ): Result {
         val totalUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0
         var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
@@ -84,7 +87,7 @@ object AudioDecoder {
         var mono = FloatArray(0)
         val info = MediaCodec.BufferInfo()
         var inputDone = false
-        Writer(output).use { w ->
+        writer.use { w ->
             while (true) {
                 if (!inputDone) {
                     val i = codec.dequeueInputBuffer(10_000)

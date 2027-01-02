@@ -1,0 +1,1 @@
+Timeline: see every message at its time next to the sound, drag it to move it, make it longer or shorter, and create new messages where they are missing. You can undo.

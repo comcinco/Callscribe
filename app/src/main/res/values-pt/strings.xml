@@ -220,6 +220,11 @@
     <string name="app_update_install">Instalar</string>
     <string name="app_update_failed">Não foi possível atualizar. Tente de novo.</string>
     <string name="app_update_wrong">O que foi publicado não serve para atualizar esta app.</string>
+    <string name="timeline">Ajustar tempos</string>
+    <string name="undo">Desfazer</string>
+    <string name="done">Concluído</string>
+    <string name="timeline_help">Toque num balão para o mover. Mantenha premido um espaço vazio para criar outro. Belisque para ampliar.</string>
+    <string name="timeline_write">Escrever</string>
     <plurals name="n_selected">
         <item quantity="one">%d selecionada</item>
         <item quantity="many">%d selecionadas</item>

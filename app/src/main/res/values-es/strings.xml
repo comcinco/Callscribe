@@ -220,6 +220,11 @@
     <string name="app_update_install">Instalar</string>
     <string name="app_update_failed">No se pudo actualizar. Prueba otra vez.</string>
     <string name="app_update_wrong">Lo publicado no sirve para actualizar esta app.</string>
+    <string name="timeline">Ajustar tiempos</string>
+    <string name="undo">Deshacer</string>
+    <string name="done">Listo</string>
+    <string name="timeline_help">Toca una burbuja para moverla. Mantén pulsado un hueco para crear otra. Pellizca para ampliar.</string>
+    <string name="timeline_write">Escribir</string>
     <plurals name="n_selected">
         <item quantity="one">%d seleccionada</item>
         <item quantity="many">%d seleccionadas</item>

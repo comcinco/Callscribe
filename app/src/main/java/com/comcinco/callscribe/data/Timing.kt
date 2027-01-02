@@ -19,6 +19,17 @@ data class Span(val start: Double, val end: Double) {
         return Span(if (e >= start + MIN - EPS) start else maxOf(e - maxOf(length, MIN), 0.0), e)
     }
 
+    /** Entero, [by] segundos más tarde, sin salirse del audio. */
+    fun movedBy(by: Double, duration: Double): Span {
+        val s = (start + by).coerceIn(0.0, maxOf(0.0, duration - length))
+        return Span(s, s + length)
+    }
+
+    /** Solo el borde de arriba, que se para al llegar al otro. */
+    fun startMovedBy(by: Double, duration: Double) = startingAt(minOf(start + by, end - MIN), duration)
+
+    fun endMovedBy(by: Double, duration: Double) = endingAt(maxOf(end + by, start + MIN), duration)
+
     companion object {
         const val MIN = 0.1
         private const val EPS = 1e-6
@@ -57,3 +68,23 @@ fun Call.withEdit(index: Int, text: String, span: Span): Call {
     val all = bubbles.mapIndexed { k, b -> if (k == index) new else b }
     return copy(bubbles = if (new.start == old.start) all else all.sortedBy { it.start })
 }
+
+/** La llamada después de un cambio y dónde ha quedado el mensaje cambiado, o -1. */
+data class Edited(val call: Call, val index: Int)
+
+private fun Call.placing(new: Bubble, rest: List<Bubble>): Edited {
+    val all = (rest + new).sortedBy { it.start }
+    return Edited(copy(bubbles = all), all.indexOfFirst { it === new })
+}
+
+fun Call.retimed(index: Int, to: Span): Edited = placing(bubbles[index].timed(to), bubbles.filterIndexed { k, _ -> k != index })
+
+/** Un mensaje del que aún no se ha escrito el texto: queda como lo que no se entiende hasta que se escriba. */
+fun blankBubble(speaker: Int, span: Span) = Bubble(speaker, listOf(Word(UNHEARD, span.start, span.end, unheard = true)), edited = true)
+
+val Bubble.blank get() = words.all { it.unheard }
+
+fun Call.withNew(b: Bubble): Edited = placing(b, bubbles)
+
+fun Call.withText(index: Int, text: String): Edited =
+    placing(bubbles[index].let { old -> old.corrected(text).let { if (old.blank) it.timed(old.span) else it } }, bubbles.filterIndexed { k, _ -> k != index })

@@ -221,6 +221,11 @@
     <string name="app_update_install">Install</string>
     <string name="app_update_failed">Could not update. Try again.</string>
     <string name="app_update_wrong">What was published cannot update this app.</string>
+    <string name="timeline">Adjust times</string>
+    <string name="undo">Undo</string>
+    <string name="done">Done</string>
+    <string name="timeline_help">Tap a bubble to move it. Press and hold an empty spot to create one. Pinch to zoom.</string>
+    <string name="timeline_write">Write</string>
     <plurals name="n_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

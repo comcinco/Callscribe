@@ -68,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -161,10 +162,25 @@ fun ChatScreen(
     var retrying by remember { mutableStateOf(false) }
     var bubbleMenu by remember { mutableStateOf<BubbleMenu?>(null) }
     val done = call.status == Status.DONE
+    var timeline by rememberSaveable { mutableStateOf(false) }
+    // Cómo estaban los mensajes antes de cada cambio hecho en la línea de tiempo.
+    var undo by remember(timeline) { mutableStateOf(emptyList<List<Bubble>>()) }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(LocalChatColors.current.wall).imePadding()) {
-        TopAppBar(
+        if (done && timeline) TopAppBar(
+            title = { Text(tr(R.string.timeline), maxLines = 1, style = MaterialTheme.typography.titleMedium) },
+            navigationIcon = { ActionIcon(R.drawable.ic_back, tr(R.string.back)) { timeline = false } },
+            actions = {
+                IconButton({
+                    val before = undo.last()
+                    undo = undo.dropLast(1)
+                    onUpdate { it.copy(bubbles = before) }
+                }, enabled = undo.isNotEmpty()) { Icon(painterResource(R.drawable.ic_undo), tr(R.string.undo)) }
+                TextButton({ timeline = false }) { Text(tr(R.string.done)) }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) else TopAppBar(
             title = {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -183,6 +199,7 @@ fun ChatScreen(
             },
             navigationIcon = { ActionIcon(R.drawable.ic_back, tr(R.string.back), onClick = onBack) },
             actions = {
+                if (done) ActionIcon(R.drawable.ic_time, tr(R.string.timeline)) { timeline = true }
                 if (done) ActionIcon(R.drawable.ic_swap, tr(R.string.swap)) {
                     onUpdate { it.copy(me = 1 - it.me, sidesConfirmed = true) }
                 }
@@ -204,7 +221,10 @@ fun ChatScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
         when (call.status) {
-            Status.DONE -> Conversation(call, audio, settings, onUpdate, onSettings, onCopy, bubbleMenu != null) { bubbleMenu = it }
+            Status.DONE -> Conversation(call, audio, settings, onUpdate, onSettings, onCopy, bubbleMenu != null, { bubbleMenu = it }, timeline, { timeline = false }) { change ->
+                undo = undo + listOf(call.bubbles)
+                onUpdate(change)
+            }
             Status.PENDING -> if (!modelsReady) Notice(
                 tr(R.string.no_models), tr(R.string.no_models_text),
             ) { Button(onModels) { Text(tr(R.string.see_models)) } } else Notice(stageLabel(progress), tr(R.string.background)) {
@@ -245,6 +265,7 @@ private fun Conversation(
     call: Call, audio: File, settings: Settings, onUpdate: ((Call) -> Call) -> Unit,
     onSettings: ((Settings) -> Settings) -> Unit, onCopy: (String) -> Unit,
     menuOpen: Boolean, onMenu: (BubbleMenu) -> Unit,
+    timeline: Boolean, onTimelineClose: () -> Unit, onTimelineChange: ((Call) -> Call) -> Unit,
 ) {
     val context = LocalContext.current
     val player = remember(call.id) { CallPlayer(context.applicationContext, audio, call.durationMs) }
@@ -324,14 +345,30 @@ private fun Conversation(
         }
     }
 
+    val times = remember(call.id) { TimelineState() }
+    val sound = rememberSound(call, audio, timeline)
+    LaunchedEffect(timeline) {
+        if (timeline) {
+            // Se entra por donde se estaba leyendo, y se vuelve al mismo sitio.
+            editing = -1; adding = null; splitting = -1
+            times.open(if (follow) now else bubbles.getOrNull(list.firstVisibleItemIndex)?.start ?: 0.0)
+        } else if (times.opened) {
+            follow = false
+            list.scrollToItem(bubbles.indexOfFirst { it.end >= times.top }.coerceAtLeast(0))
+            times.opened = false
+        }
+    }
+    BackHandler(timeline, onTimelineClose)
+
     fun seek(ms: Long) {
         follow = true
+        times.follow = true
         player.seek(ms)
     }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (writing) Unit // todo el sitio para el texto
+            if (writing || timeline) Unit // todo el sitio para el texto
             else if (call.voices == 1) Hint(tr(R.string.one_voice))
             else if (!call.sidesConfirmed && call.bubbles.isNotEmpty()) SidesQuestion(onUpdate)
             else if (!settings.marksExplained && call.bubbles.any { b -> b.words.any { it.doubtful || it.unheard } })
@@ -339,7 +376,8 @@ private fun Conversation(
                     TextButton({ onSettings { it.copy(marksExplained = true) } }) { Text(tr(R.string.got_it)) }
                 }
             Box(Modifier.weight(1f)) {
-                if (call.bubbles.isEmpty() && adding == null) Notice(tr(R.string.nobody), tr(R.string.nobody_text)) {}
+                if (timeline) Timeline(call, times, player, sound, onTimelineChange)
+                else if (call.bubbles.isEmpty() && adding == null) Notice(tr(R.string.nobody), tr(R.string.nobody_text)) {}
                 else LazyColumn(
                     Modifier.fillMaxSize(), list,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
@@ -395,7 +433,7 @@ private fun Conversation(
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    !follow && !writing, Modifier.align(Alignment.BottomCenter).padding(12.dp), fadeIn(), fadeOut(),
+                    !follow && !writing && !timeline, Modifier.align(Alignment.BottomCenter).padding(12.dp), fadeIn(), fadeOut(),
                 ) {
                     Surface(
                         { follow = true }, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -409,8 +447,11 @@ private fun Conversation(
                 }
             }
             PlayerBar(
-                call, player, onSeek = ::seek, onPlay = { follow = true; player.toggle() },
-                onAdd = { add(now, bubbles.getOrNull(active)?.let { 1 - it.speaker } ?: call.me) },
+                call, player, onSeek = ::seek, onPlay = { follow = true; times.follow = true; player.toggle() },
+                onAdd = {
+                    val speaker = bubbles.getOrNull(active)?.let { 1 - it.speaker } ?: call.me
+                    if (timeline) times.create(call, speaker, now, onTimelineChange) else add(now, speaker)
+                },
             )
         }
     }

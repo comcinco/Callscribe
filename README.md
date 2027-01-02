@@ -37,6 +37,7 @@ equivocadas), y se subraya el 1,8 % de las correctas.
 Al corregir un mensaje (`Correction.kt`), las palabras que no cambian conservan su momento en el audio.
 Al dividirlo entre las dos personas (`Split.kt`), las conservan todas.
 El principio y el final de un mensaje se ajustan a mano por décimas de segundo (`Timing.kt`).
+Para colocarlos a ojo está la línea de tiempo (`Timeline.kt`): la llamada en vertical, a escala y con el dibujo del sonido.
 
 ## Modelos
 
